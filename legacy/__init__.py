@@ -1,0 +1,1 @@
+# Pacote legado (Qt + CLI)

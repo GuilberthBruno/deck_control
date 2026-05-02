@@ -6,13 +6,14 @@ from pathlib import Path
 
 try:
     from PySide6 import QtCore, QtGui, QtWidgets
+
     USING_QT = "PySide6"
-except ImportError:  # Fallback para ambientes sem wheel do PySide6 (ex.: Python 32-bit no Windows)
+except ImportError:
     from PyQt5 import QtCore, QtGui, QtWidgets
+
     USING_QT = "PyQt5"
 
 from sheets_service import (
-    COLUNAS,
     MESES,
     create_client,
     get_cell_a1_for_day_and_kind,
@@ -22,6 +23,23 @@ from sheets_service import (
     read_cell_float,
     write_cell_float,
 )
+
+
+def _default_creds_path() -> str:
+    root = Path(__file__).resolve().parent.parent
+    for p in (
+        root / "secrets" / "planilha-deck.json",
+        root / "planilha-deck-2308fd05208c.json",
+    ):
+        if p.is_file():
+            return str(p)
+    return str(root / "secrets" / "planilha-deck.json")
+
+
+def _align_right() -> int:
+    if hasattr(QtCore.Qt, "AlignmentFlag"):
+        return int(QtCore.Qt.AlignmentFlag.AlignRight | QtCore.Qt.AlignmentFlag.AlignVCenter)
+    return int(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
 
 
 @dataclass(frozen=True)
@@ -41,7 +59,7 @@ class LaunchRecord:
 class MainWindow(QtWidgets.QMainWindow):
     def __init__(self) -> None:
         super().__init__()
-        self.setWindowTitle("Deck - Lançamentos no Google Sheets")
+        self.setWindowTitle("Deck - Lançamentos no Google Sheets (legado)")
         self.resize(960, 600)
 
         self._ctx = None
@@ -65,7 +83,7 @@ class MainWindow(QtWidgets.QMainWindow):
         h = QtWidgets.QGridLayout(header)
         h.setColumnStretch(1, 1)
 
-        self.credentials_path = QtWidgets.QLineEdit(str(Path("planilha-deck-2308fd05208c.json")))
+        self.credentials_path = QtWidgets.QLineEdit(_default_creds_path())
         self.credentials_path.setPlaceholderText("Caminho do JSON de credenciais (service account)")
         self.btn_connect = QtWidgets.QPushButton("Conectar")
         self.lbl_account = QtWidgets.QLabel("Conta: -")
@@ -138,7 +156,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self.value_edit = QtWidgets.QLineEdit()
         self.value_edit.setPlaceholderText("Ex.: 19,90")
-        self.value_edit.setAlignment(QtCore.Qt.AlignmentFlag.AlignRight)
+        self.value_edit.setAlignment(_align_right())
 
         self.btn_launch = QtWidgets.QPushButton("Lançar (Enter)")
         self.btn_launch.setDefault(True)
@@ -148,9 +166,14 @@ class MainWindow(QtWidgets.QMainWindow):
         self.lbl_effective = QtWidgets.QLabel("Valor lançado (efetivo): -")
         self.lbl_after = QtWidgets.QLabel("Total após lançar: -")
 
-        self.lbl_a1.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.lbl_before.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.lbl_after.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
+        _sel = (
+            QtCore.Qt.TextInteractionFlag.TextSelectableByMouse
+            if hasattr(QtCore.Qt, "TextInteractionFlag")
+            else QtCore.Qt.TextSelectableByMouse
+        )
+        self.lbl_a1.setTextInteractionFlags(_sel)
+        self.lbl_before.setTextInteractionFlags(_sel)
+        self.lbl_after.setTextInteractionFlags(_sel)
 
         rr = 0
         l.addWidget(QtWidgets.QLabel("Dia:"), rr, 0)
@@ -186,11 +209,15 @@ class MainWindow(QtWidgets.QMainWindow):
         )
         self.history_table.horizontalHeader().setStretchLastSection(True)
         self.history_table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.history_table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
+        self.history_table.setSelectionBehavior(
+            QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows
+        )
         self.history_table.setAlternatingRowColors(True)
 
         self.btn_undo = QtWidgets.QPushButton("Desfazer último (sessão)")
-        self.btn_undo.setToolTip("Regrava a célula com o valor anterior do último lançamento registrado na sessão.")
+        self.btn_undo.setToolTip(
+            "Regrava a célula com o valor anterior do último lançamento registrado na sessão."
+        )
         self.btn_delete_selected = QtWidgets.QPushButton("Apagar lançamento selecionado")
         self.btn_delete_selected.setToolTip(
             "Remove do histórico e reverte o efeito do lançamento selecionado na célula."
@@ -396,13 +423,7 @@ class MainWindow(QtWidgets.QMainWindow):
         def item(text: str, align_right: bool = False) -> QtWidgets.QTableWidgetItem:
             it = QtWidgets.QTableWidgetItem(text)
             if align_right:
-                if hasattr(QtCore.Qt, "AlignmentFlag"):
-                    align = int(
-                        QtCore.Qt.AlignmentFlag.AlignRight | QtCore.Qt.AlignmentFlag.AlignVCenter
-                    )
-                else:
-                    align = int(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
-                it.setTextAlignment(align)
+                it.setTextAlignment(_align_right())
             return it
 
         self.history_table.setItem(row, 0, item(rec.timestamp.strftime("%H:%M:%S")))
@@ -495,4 +516,3 @@ def run() -> None:
         app.exec()
     else:
         app.exec_()
-

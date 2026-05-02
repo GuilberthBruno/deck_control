@@ -1,3 +1,4 @@
+"""Compatível com o módulo raiz antigo; use a partir da pasta legacy/."""
 import calendar
 import datetime
 import re
@@ -200,4 +201,3 @@ def read_cell_float(worksheet: gspread.Worksheet, a1: str) -> float:
 
 def write_cell_float(worksheet: gspread.Worksheet, a1: str, value: float) -> None:
     worksheet.update(a1, [[round(value, 2)]], value_input_option="USER_ENTERED")
-
